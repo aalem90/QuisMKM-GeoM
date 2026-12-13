@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grafik Kuis Deformasi Batuan – TM-2143 ITSB</title>
+<meta name="claude:search" content="Halaman grafik kuis deformasi batuan: mahasiswa memasukkan NIM lalu mendapat data spesimen dan grafik uji tekan siklik yang unik. Titik pada grafik bisa disentuh untuk membaca nilainya; soal ada di dokumen terpisah.">
+<style>
+  :root { --ink:#1d1b2e; --muted:#6b6880; --line:#e4e2ee; --bg:#f7f6fb; --acc:#2d2a8c; --acc2:#e8e7f7; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--acc); color:#fff; padding:14px 18px; }
+  header h1 { margin:0; font-size:17px; } header div { font-size:13px; opacity:.85; }
+  main { max-width:980px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > div { flex:1 1 220px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
+  input { width:100%; padding:11px 12px; font-size:16px; border:1px solid #cfcce0; border-radius:8px; }
+  input:focus, button:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  button { font:inherit; font-weight:600; background:var(--acc); color:#fff; border:0; border-radius:8px; padding:12px 18px; min-height:46px; cursor:pointer; }
+  .err { color:#b3261e; font-size:14px; margin-top:8px; min-height:1em; }
+  .given { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { background:var(--acc2); border-radius:8px; padding:8px 12px; }
+  .note { font-size:13.5px; color:var(--muted); margin-top:8px; }
+  .hint { font-size:14px; background:#eef6f1; border-left:3px solid #1b8a5a; padding:8px 10px; border-radius:6px; margin-bottom:8px; }
+  .canvasWrap { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; touch-action:none; }
+  canvas { display:block; width:100%; }
+  .readout { font-variant-numeric:tabular-nums; font-size:14.5px; background:#f1f0f8; padding:9px 11px; border-radius:8px; margin-top:8px; min-height:40px; }
+  ol { padding-left:22px; margin:0; } li { margin-bottom:8px; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; font-size:13.5px; width:100%; }
+  td, th { border:1px solid var(--line); padding:6px 8px; text-align:center; white-space:nowrap; }
+  th { background:#f3f3f3; font-weight:600; }
+  .hidden { display:none !important; }
+  @media (max-width:560px) { main { padding:10px; } .card { padding:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kuis Deformasi Batuan · TM-2143 Mekanika Kekuatan Material</h1>
+  <div>Institut Teknologi Sains Bandung · data dan grafik berbeda untuk setiap NIM</div>
+</header>
+<main>
+  <section class="card">
+    <h2>Masukkan NIM</h2>
+    <div class="row">
+      <div><label for="nim">NIM</label><input id="nim" type="text" inputmode="numeric" autocomplete="off" placeholder="contoh: 2023110257"></div>
+      <button id="go">Tampilkan grafik</button>
+    </div>
+    <div id="err" class="err"></div>
+  </section>
+
+  <div id="soal" class="hidden">
+    <section class="card">
+      <h2>Data spesimen kamu</h2>
+      <div class="given" id="given"></div>
+      <div class="note">Spesimen claystone silinder diuji tekan tanpa kekangan (unconfined) secara siklik sebanyak 4 siklus: dibebani sampai beban puncak, lalu dilepas kembali ke 0 N. Kerjakan soal dari file Word yang dibagikan dosen. Tulis NIM, D, L, dan siklusmu di baris pertama lembar jawaban.</div>
+    </section>
+
+    <section class="card">
+      <h2>Grafik gaya aksial vs deformasi</h2>
+      <div class="hint">Sentuh (HP) atau arahkan kursor (laptop) ke titik bulat = puncak beban, atau kotak = beban nol setelah unloading, untuk membaca nilainya.</div>
+      <div class="canvasWrap"><canvas id="cv"></canvas></div>
+      <div id="legend" class="note"></div>
+      <div id="readout" class="readout">Belum ada titik yang dipilih.</div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+// ===== INTI: data unik per NIM (harus SAMA di soal.html dan kunci.html) =====
+var SALT = 'ITSB-TM2143-DEFORMASI-2026'; // ganti untuk set soal baru; ganti di KEDUA file
+function cyrb53(str, seed) {
+  seed = seed || 0;
+  var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (var i = 0; i < str.length; i++) {
+    var ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return [h1 >>> 0, h2 >>> 0];
+}
+
+function makeRng(key) {
+  var h = cyrb53(key);
+  var a = (h[0] ^ h[1]) >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function ri(r, lo, hi) { return lo + Math.floor(r() * (hi - lo + 1)); }
+function r3(x) { return Math.round(x * 1000) / 1000; }
+function r2(x) { return Math.round(x * 100) / 100; }
+function cleanNim(nim) { return String(nim || '').replace(/\D/g, ''); }
+
+// ---------- KUIS 2: DEFORMASI BATUAN (uji tekan siklik) ----------
+function genDeform(nim) {
+  var r = makeRng(SALT + '|deform|' + cleanNim(nim));
+  var D = ri(r, 40, 60);                 // mm
+  var L = 2 * D + ri(r, -5, 5);          // mm
+  var E = ri(r, 12, 40) * 100;           // MPa
+  var M = E * ri(r, 14, 25) / 10;        // MPa
+  var nu = ri(r, 20, 33) / 100, nup = ri(r, 30, 45) / 100;
+  var A = Math.PI * D * D / 4;
+  var eps1 = ri(r, 15, 25) / 10000;      // regangan elastik siklus 1, supaya lateral terbaca
+  var Fstep = Math.round(eps1 * E * A / 100) * 100; // N
+  var F = [], pa = [], za = [], pl = [], zl = [];
+  for (var k = 1; k <= 4; k++) {
+    var f = k * Fstep, s = f / A;
+    var de = s / E * L, dp = s / M * L * (1 + 0.04 * (k - 1));
+    var le = nu * (de / L) * D, lp = nup * (dp / L) * D;
+    F.push(f); pa.push(r3(de + dp)); za.push(r3(dp)); pl.push(r3(le + lp)); zl.push(r3(lp));
+  }
+  var cycle = ri(r, 1, 4);
+  return { D: D, L: L, F: F, peakAx: pa, zeroAx: za, peakLat: pl, zeroLat: zl, cycle: cycle };
+}
+
+function solveDeform(g) {
+  var i = g.cycle - 1, A = Math.PI * g.D * g.D / 4;
+  var s = g.F[i] / A;
+  var pa = g.peakAx[i], za = g.zeroAx[i], pl = g.peakLat[i], zl = g.zeroLat[i];
+  var ea = (pa - za) / g.L, el = (pl - zl) / g.D, ep = za / g.L, epl = zl / g.D;
+  return {
+    F: g.F[i], A: A, pa: pa, za: za, pl: pl, zl: zl, sigma: s,
+    E: s / ea, nu: el / ea, M: s / ep, nup: epl / ep,
+    Etot: s / (pa / g.L), nutot: (pl / g.D) / (pa / g.L)
+  };
+}
+
+
+
+{
+  var $ = function (id) { return document.getElementById(id); };
+  var COL = ['#2e6db4', '#1b8a5a', '#c2571a', '#7a3fa0'];
+  var g = null, marks = [], hit = null;
+
+  function show() {
+    var nim = cleanNim($('nim').value);
+    if (nim.length < 8) { $('err').textContent = 'Isi NIM dengan benar (minimal 8 digit).'; return; }
+    $('err').textContent = '';
+    g = genDeform(nim); hit = null;
+    $('given').innerHTML =
+      '<div class="chip">NIM <b>' + nim + '</b></div>' +
+      '<div class="chip">Diameter D = <b>' + g.D + ' mm</b></div>' +
+      '<div class="chip">Panjang L = <b>' + g.L + ' mm</b></div>' +
+      '<div class="chip">Siklus kamu = <b>ke-' + g.cycle + '</b> (puncak <b>' + g.F[g.cycle - 1].toLocaleString('id-ID') + ' N</b>)</div>';
+    $('readout').textContent = 'Belum ada titik yang dipilih.';
+    $('soal').classList.remove('hidden');
+    draw();
+    try { localStorage.setItem('deformNim', nim); } catch (e) {}
+  }
+  $('go').onclick = show;
+  $('nim').onkeydown = function (e) { if (e.key === 'Enter') show(); };
+  try { var last = localStorage.getItem('deformNim'); if (last) $('nim').value = last; } catch (e) {}
+
+  function niceMax(v) {
+    var e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e, st = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    for (var i = 0; i < st.length; i++) if (m <= st[i] + 1e-9) return st[i] * e; return 10 * e;
+  }
+  function tickTxt(v) { return String(Math.round(v * 1000) / 1000); }
+
+  function draw() {
+    if (!g) return;
+    var cv = $('cv'), W = cv.parentElement.clientWidth; if (W < 100) return;
+    var narrow = W < 560, H = Math.round(Math.min(W * (narrow ? 1.05 : 0.62), Math.max(320, window.innerHeight * 0.7)));
+    var dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var padL = 8, padB = 40, padT = 14, share = narrow ? 0.62 : 0.68;
+    var Fmax = niceMax(g.F[3] / 1000 * 1.08), axMax = niceMax(g.peakAx[3] * 1.08), latMax = niceMax(g.peakLat[3] * 1.08);
+    var x0 = padL + (W - padL - 12) * (1 - share), xR = W - 12, yB = H - padB, yAx = padL + 26;
+    var X = function (v) { return x0 + v / axMax * (xR - x0); };
+    var XL = function (v) { return x0 - v / latMax * (x0 - yAx); };
+    var Y = function (kN) { return yB - kN / Fmax * (yB - padT); };
+    c.clearRect(0, 0, W, H); c.font = '11px system-ui'; c.lineWidth = 1;
+    for (var i = 0; i <= 5; i++) {
+      var xa = X(axMax * i / 5), xl = XL(latMax * i / 5), yy = Y(Fmax * i / 5);
+      c.strokeStyle = '#efeef5';
+      c.beginPath(); c.moveTo(xa, padT); c.lineTo(xa, yB); c.stroke();
+      c.beginPath(); c.moveTo(xl, padT); c.lineTo(xl, yB); c.stroke();
+      c.beginPath(); c.moveTo(yAx, yy); c.lineTo(xR, yy); c.stroke();
+      c.fillStyle = '#6b6880'; c.textAlign = 'center';
+      if (i > 0) { c.fillText(tickTxt(axMax * i / 5), xa, yB + 14); if (!narrow || i % 2 === 0) c.fillText(tickTxt(latMax * i / 5), xl, yB + 14); }
+      c.textAlign = 'right'; c.fillText(tickTxt(Fmax * i / 5), yAx - 2, yy + 4);
+    }
+    c.fillStyle = '#6b6880'; c.textAlign = 'center'; c.fillText('0', x0, yB + 14);
+    c.fillStyle = '#1d1b2e'; c.font = '12px system-ui';
+    c.fillText('← Ekstensi lateral (mm)', (yAx + x0) / 2, yB + 32);
+    c.fillText('Pemendekan aksial (mm) →', (x0 + xR) / 2, yB + 32);
+    c.save(); c.translate(11, (padT + yB) / 2); c.rotate(-Math.PI / 2); c.fillText('Gaya aksial (kN)', 0, 0); c.restore();
+    c.strokeStyle = '#1d1b2e'; c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(yAx, yB); c.lineTo(xR, yB); c.stroke();
+    c.beginPath(); c.moveTo(x0, padT); c.lineTo(x0, yB); c.stroke();
+    marks = [];
+    for (var k = 0; k < 4; k++) {
+      var f = g.F[k] / 1000, pA = k ? g.zeroAx[k - 1] : 0, pL = k ? g.zeroLat[k - 1] : 0;
+      c.strokeStyle = COL[k]; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(X(pA), Y(0)); c.lineTo(X(g.peakAx[k]), Y(f)); c.lineTo(X(g.zeroAx[k]), Y(0)); c.stroke();
+      c.setLineDash([5, 4]);
+      c.beginPath(); c.moveTo(XL(pL), Y(0)); c.lineTo(XL(g.peakLat[k]), Y(f)); c.lineTo(XL(g.zeroLat[k]), Y(0)); c.stroke();
+      c.setLineDash([]);
+      marks.push({ x: X(g.peakAx[k]), y: Y(f), k: k, kind: 'puncak', dir: 'aksial', v: g.peakAx[k], F: g.F[k] });
+      marks.push({ x: X(g.zeroAx[k]), y: Y(0), k: k, kind: 'nol', dir: 'aksial', v: g.zeroAx[k], F: 0 });
+      marks.push({ x: XL(g.peakLat[k]), y: Y(f), k: k, kind: 'puncak', dir: 'lateral', v: g.peakLat[k], F: g.F[k] });
+      marks.push({ x: XL(g.zeroLat[k]), y: Y(0), k: k, kind: 'nol', dir: 'lateral', v: g.zeroLat[k], F: 0 });
+    }
+    marks.forEach(function (m) {
+      var s = hit === m ? 1.6 : 1; c.fillStyle = COL[m.k];
+      if (m.kind === 'puncak') { c.beginPath(); c.arc(m.x, m.y, 4.5 * s, 0, 2 * Math.PI); c.fill(); }
+      else c.fillRect(m.x - 4.5 * s, m.y - 4.5 * s, 9 * s, 9 * s);
+    });
+    if (hit) {
+      c.strokeStyle = COL[hit.k]; c.lineWidth = 1; c.setLineDash([3, 3]);
+      c.beginPath(); c.moveTo(hit.x, hit.y); c.lineTo(hit.x, yB); c.stroke();
+      c.beginPath(); c.moveTo(hit.x, hit.y); c.lineTo(yAx, hit.y); c.stroke(); c.setLineDash([]);
+      $('readout').innerHTML = 'Siklus ' + (hit.k + 1) + ' · ' + (hit.kind === 'puncak' ? 'titik puncak beban' : 'titik beban nol setelah unloading') +
+        ' · gaya <b>' + (hit.F / 1000).toFixed(2) + ' kN</b> · ' + (hit.dir === 'aksial' ? 'pemendekan aksial' : 'ekstensi lateral') +
+        ' <b>' + hit.v.toFixed(3) + ' mm</b>';
+    }
+    var lg = '';
+    for (k = 0; k < 4; k++) lg += '<span style="margin-right:14px;white-space:nowrap"><span style="display:inline-block;width:10px;height:10px;background:' + COL[k] +
+      ';margin-right:5px"></span>Siklus ' + (k + 1) + ' (' + tickTxt(g.F[k] / 1000) + ' kN)' + (k + 1 === g.cycle ? ' <b>← siklus kamu</b>' : '') + '</span>';
+    $('legend').innerHTML = lg + '<br>Garis utuh = aksial (kanan), garis putus-putus = lateral (kiri).';
+  }
+
+  function pick(e) {
+    if (!g) return;
+    var b = $('cv').getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top, best = null, bd = 22;
+    marks.forEach(function (m) { var d = Math.hypot(m.x - px, m.y - py); if (d < bd) { bd = d; best = m; } });
+    if (best !== hit) { hit = best; draw(); }
+  }
+  $('cv').onpointerdown = pick; $('cv').onpointermove = pick;
+  new ResizeObserver(draw).observe(document.querySelector('.canvasWrap'));
+}
+</script>
+</body>
+</html>
